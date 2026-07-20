@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>A Secret Message for Susmita Rana</title>
+
+<!-- ============================================================
+     EXTERNAL LIBRARIES
+     GSAP        -> premium, physically-correct animation timelines
+     canvas-confetti -> lightweight confetti / firework bursts
+     ============================================================ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+<style>
+/* =====================================================================
+   DESIGN TOKENS
+   Palette  : void #05040A · plum #1A0B2E · orchid #8E2DE2 · pink #FF3CAC
+              gold #FFD36E (candle / accents only) · ice #EAF2FF (text)
+   Display  : "Clash Display"-style stack -> fallback to Poppins/Segoe
+   Body     : "Sora"-style stack -> fallback to system sans
+   Signature: the Gift Box "unwrap" cinematic (screen 6-7) — a single
+              choreographed light-explosion moment everything else
+              in the site quietly builds toward.
+   ===================================================================== */
+:root{
+  --void:#05040a;
+  --plum:#150a26;
+  --plum-2:#1f1033;
+  --orchid:#8e2de2;
+  --orchid-2:#b46cf0;
+  --pink:#ff3cac;
+  --pink-2:#ff7ac6;
+  --gold:#ffd36e;
+  --ice:#eef2ff;
+  --ice-dim:#b9b6d6;
+  --glass: rgba(255,255,255,0.06);
+  --glass-brd: rgba(255,255,255,0.14);
+  --shadow-glow: 0 0 40px rgba(142,45,226,0.45), 0 0 90px rgba(255,60,172,0.25);
+  --ease-lux: cubic-bezier(.16,1,.3,1);
+}
+
+@font-face{
+  font-family:'DisplayFallback';
+  src:local('Poppins');
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+html,body{
+  margin:0; padding:0; height:100%; width:100%;
+  background:var(--void);
+  overflow:hidden;
+  font-family:'Sora','Segoe UI',system-ui,sans-serif;
+  color:var(--ice);
+  -webkit-font-smoothing:antialiased;
+}
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+}
+
+h1,h2,h3,.display{
+  font-family:'Poppins','DisplayFallback',sans-serif;
+  font-weight:700;
+  letter-spacing:0.01em;
+}
+
+/* ---------- Background layers ---------- */
+#bg-canvas{ position:fixed; inset:0; z-index:0; }
+.aurora{
+  position:fixed; inset:-20%; z-index:1; pointer-events:none;
+  background:
+    radial-gradient(38% 30% at 20% 25%, rgba(142,45,226,0.35), transparent 60%),
+    radial-gradient(30% 26% at 80% 20%, rgba(255,60,172,0.28), transparent 60%),
+    radial-gradient(35% 30% at 50% 85%, rgba(90,40,200,0.25), transparent 60%);
+  filter:blur(40px);
+  animation:auroraDrift 18s ease-in-out infinite alternate;
+  mix-blend-mode:screen;
+}
+@keyframes auroraDrift{
+  0%{ transform:translate3d(0,0,0) rotate(0deg); }
+  100%{ transform:translate3d(2%,-3%,0) rotate(6deg); }
+}
+.light-rays{
+  position:fixed; inset:0; z-index:1; pointer-events:none; opacity:0.5;
+  background:conic-gradient(from 200deg at 50% -10%, transparent 0deg, rgba(255,255,255,0.05) 8deg, transparent 20deg, transparent 340deg, rgba(255,255,255,0.05) 352deg, transparent 360deg);
+  animation:raySweep 24s linear infinite;
+}
+@keyframes raySweep{ to{ transform:rotate(360deg); } }
+
+#cursor-glow{
+  position:fixed; top:0; left:0; width:420px; height:420px; z-index:2;
+  pointer-events:none; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,60,172,0.16), rgba(142,45,226,0.10) 40%, transparent 70%);
+  transform:translate(-50%,-50%);
+  transition:opacity .3s ease;
+}
+@media (hover:none){ #cursor-glow{ display:none; } }
+
+/* ---------- App shell ---------- */
+#app{
+  position:relative; z-index:5;
+  height:100vh; width:100vw;
+  display:flex; align-items:center; justify-content:center;
+}
+.screen{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  flex-direction:column;
+  padding:24px;
+  opacity:0; visibility:hidden;
+  pointer-events:none;
+}
+.screen.active{
+  opacity:1; visibility:visible; pointer-events:auto;
+}
+
+/* ---------- Glass card ---------- */
+.card{
+  position:relative;
+  width:min(92vw, 460px);
+  padding:44px 32px;
+  border-radius:28px;
+  background:var(--glass);
+  border:1px solid var(--glass-brd);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:0 8px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+  text-align:center;
+  overflow:hidden;
+}
+.card::before{
+  content:'';
+  position:absolute; inset:-1px;
+  padding:1px;
+  border-radius:28px;
+  background:linear-gradient(130deg, rgba(255,255,255,0.5), transparent 30%, transparent 70%, rgba(255,60,172,0.5));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity:0.5;
+  animation:borderShift 6s linear infinite;
+  pointer-events:none;
+}
+@keyframes borderShift{
+  0%{ filter:hue-rotate(0deg); }
+  100%{ filter:hue-rotate(360deg); }
+}
+
+.eyebrow{
+  font-size:12px; letter-spacing:0.32em; text-transform:uppercase;
+  color:var(--pink-2); opacity:0.85; margin-bottom:14px; font-weight:600;
+}
+.title-xl{
+  font-size:clamp(26px, 6vw, 38px);
+  line-height:1.15;
+  background:linear-gradient(100deg, var(--ice) 20%, var(--orchid-2) 55%, var(--pink) 80%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  margin:0 0 12px;
+}
+.sub{
+  color:var(--ice-dim); font-size:15px; line-height:1.6; margin:0 0 28px;
+  font-weight:400;
+}
+
+/* ---------- Buttons ---------- */
+.btn{
+  --bw: 240px;
+  position:relative;
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:10px;
+  min-width:220px; padding:16px 30px;
+  border:none; border-radius:999px;
+  font-family:'Sora',sans-serif; font-size:15px; font-weight:600; letter-spacing:0.02em;
+  color:#0a0612; cursor:pointer;
+  background:linear-gradient(120deg, var(--orchid-2), var(--pink));
+  box-shadow:var(--shadow-glow);
+  transition:transform .35s var(--ease-lux), box-shadow .35s var(--ease-lux);
+  overflow:hidden;
+  isolation:isolate;
+}
+.btn::after{
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  background:radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,0.55), transparent 45%);
+  opacity:0; transition:opacity .25s;
+}
+.btn:hover::after{ opacity:1; }
+.btn:hover{ transform:translateY(-3px) scale(1.03); box-shadow:0 0 55px rgba(142,45,226,0.65), 0 0 110px rgba(255,60,172,0.4); }
+.btn:active{ transform:translateY(0) scale(0.98); }
+.btn.ghost{
+  background:transparent; color:var(--ice);
+  border:1px solid var(--glass-brd);
+  box-shadow:none;
+}
+.btn.ghost:hover{ box-shadow:0 0 30px rgba(142,45,226,0.35); border-color:rgba(255,255,255,0.3); }
+.btn .ripple{
+  position:absolute; border-radius:50%;
+  background:rgba(255,255,255,0.55);
+  transform:scale(0); pointer-events:none;
+  animation:rippleGo .65s ease-out forwards;
+}
+@keyframes rippleGo{ to{ transform:scale(3.2); opacity:0; } }
+
+/* ---------- Screen 1 : Secret Message ---------- */
+.seal{
+  width:88px; height:88px; margin:0 auto 22px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, var(--pink-2), var(--orchid) 60%, var(--plum-2));
+  box-shadow:0 0 40px rgba(255,60,172,0.55);
+  display:flex; align-items:center; justify-content:center;
+  font-size:34px;
+  animation:sealFloat 3.4s ease-in-out infinite;
+}
+@keyframes sealFloat{
+  0%,100%{ transform:translateY(0) rotate(-3deg); }
+  50%{ transform:translateY(-10px) rotate(3deg); }
+}
+
+/* ---------- Screen 2 : Fake Loading ---------- */
+.loader-ring{
+  width:120px; height:120px; position:relative; margin:0 auto 26px;
+}
+.loader-ring svg{ width:100%; height:100%; transform:rotate(-90deg); }
+.loader-ring circle{
+  fill:none; stroke-width:6; stroke-linecap:round;
+}
+.loader-ring .track{ stroke:rgba(255,255,255,0.08); }
+.loader-ring .bar{ stroke:url(#gradStroke); stroke-dasharray:326.7; stroke-dashoffset:326.7; }
+.loader-pct{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:24px; font-weight:700; font-family:'Poppins',sans-serif;
+}
+.loader-text{
+  min-height:22px; color:var(--ice-dim); font-size:14px; letter-spacing:0.02em;
+}
+
+/* ---------- Screen 3 : Password ---------- */
+.pw-input{
+  width:100%; padding:16px 18px; margin-bottom:18px;
+  border-radius:16px; border:1px solid var(--glass-brd);
+  background:rgba(255,255,255,0.04);
+  color:var(--ice); font-size:16px; font-family:'Sora',sans-serif;
+  text-align:center; letter-spacing:0.03em;
+  outline:none;
+  transition:border-color .3s, box-shadow .3s;
+}
+.pw-input:focus{ border-color:var(--orchid-2); box-shadow:0 0 0 4px rgba(142,45,226,0.18); }
+.pw-input.shake{ animation:shakeX .5s var(--ease-lux); border-color:#ff5c7a; }
+@keyframes shakeX{
+  10%,90%{ transform:translateX(-3px); }
+  20%,80%{ transform:translateX(6px); }
+  30%,50%,70%{ transform:translateX(-10px); }
+  40%,60%{ transform:translateX(10px); }
+}
+.status-msg{ min-height:20px; font-size:13px; font-weight:600; letter-spacing:0.02em; }
+.status-msg.deny{ color:#ff6b8a; }
+.status-msg.grant{ color:#7cf6b0; }
+
+/* ---------- Screen 3 : Preparing checklist ---------- */
+.checklist{
+  list-style:none; margin:0 0 22px; padding:0;
+  display:flex; flex-direction:column; gap:12px; text-align:left;
+}
+.check-item{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:13px 16px; border-radius:14px;
+  border:1px solid var(--glass-brd); background:rgba(255,255,255,0.03);
+  color:var(--ice-dim); opacity:0.45;
+  transition:opacity .4s var(--ease-lux), background .4s, border-color .4s;
+}
+.check-item.active{ opacity:1; color:var(--ice); }
+.check-item.done{ background:rgba(124,246,176,0.07); border-color:rgba(124,246,176,0.35); }
+.item-label{ display:flex; align-items:center; gap:10px; font-size:15px; font-weight:500; }
+.item-icon{ font-size:19px; }
+.check-badge{
+  width:26px; height:26px; border-radius:50%;
+  border:2px solid var(--glass-brd);
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; color:transparent; font-weight:700;
+  transition:background .4s var(--ease-lux), border-color .4s, color .3s;
+}
+.check-item.done .check-badge{
+  background:linear-gradient(135deg,#7cf6b0,#3ddc84);
+  border-color:#7cf6b0; color:#06210f;
+  box-shadow:0 0 16px rgba(124,246,176,0.6);
+  animation:badgePop .5s var(--ease-lux);
+}
+@keyframes badgePop{
+  0%{ transform:scale(0); }
+  60%{ transform:scale(1.3); }
+  100%{ transform:scale(1); }
+}
+.ready-text{
+  font-size:20px; margin:6px 0 22px; opacity:0;
+  background:linear-gradient(100deg, var(--gold), var(--pink));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:fadeUp .6s var(--ease-lux) forwards;
+}
+@keyframes fadeUp{
+  from{ opacity:0; transform:translateY(10px); }
+  to{ opacity:1; transform:translateY(0); }
+}
+
+/* ---------- Screen 4 : Quiz ---------- */
+.quiz-options{ display:grid; gap:12px; width:100%; }
+.opt{
+  padding:15px 20px; border-radius:16px;
+  border:1px solid var(--glass-brd); background:rgba(255,255,255,0.03);
+  color:var(--ice); font-size:15px; font-family:'Sora',sans-serif; font-weight:500;
+  cursor:pointer; text-align:left;
+  transition:transform .25s var(--ease-lux), background .25s, border-color .25s;
+}
+.opt:hover{ transform:translateX(6px); border-color:var(--orchid-2); background:rgba(142,45,226,0.12); }
+.opt.wrong{ animation:shakeX .5s var(--ease-lux); border-color:#ff5c7a; background:rgba(255,60,90,0.12); }
+.opt.right{ border-color:#7cf6b0; background:rgba(70,240,150,0.14); box-shadow:0 0 30px rgba(70,240,150,0.3); }
+
+/* ---------- Screen 5 : Correct ---------- */
+.tick-wrap{ width:110px; height:110px; margin:0 auto 20px; }
+.tick-circle{
+  fill:none; stroke:#7cf6b0; stroke-width:5;
+  stroke-dasharray:300; stroke-dashoffset:300;
+  animation:drawCircle .7s var(--ease-lux) forwards;
+  filter:drop-shadow(0 0 12px rgba(124,246,176,0.8));
+}
+.tick-check{
+  fill:none; stroke:#7cf6b0; stroke-width:6; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:60; stroke-dashoffset:60;
+  animation:drawCheck .5s var(--ease-lux) 0.6s forwards;
+  filter:drop-shadow(0 0 10px rgba(124,246,176,0.8));
+}
+@keyframes drawCircle{ to{ stroke-dashoffset:0; } }
+@keyframes drawCheck{ to{ stroke-dashoffset:0; } }
+
+/* ---------- Screen 6 : Gift box ---------- */
+.gift-stage{
+  width:260px; height:260px; position:relative; cursor:pointer;
+  perspective:900px;
+}
+.gift{
+  position:absolute; inset:0; margin:auto;
+  width:180px; height:150px; top:60px;
+  transform-style:preserve-3d;
+  animation:giftFloat 3.2s ease-in-out infinite;
+}
+@keyframes giftFloat{
+  0%,100%{ transform:translateY(0) rotateY(-8deg); }
+  50%{ transform:translateY(-16px) rotateY(8deg); }
+}
+.gift-base{
+  position:absolute; left:0; right:0; bottom:0; height:105px;
+  background:linear-gradient(135deg, var(--pink) 0%, var(--orchid) 100%);
+  border-radius:10px;
+  box-shadow:0 20px 50px rgba(142,45,226,0.5), inset 0 -8px 16px rgba(0,0,0,0.25);
+}
+.gift-lid{
+  position:absolute; left:-8px; right:-8px; top:34px; height:34px;
+  background:linear-gradient(135deg, var(--orchid-2), var(--pink-2));
+  border-radius:8px;
+  box-shadow:0 10px 24px rgba(255,60,172,0.5);
+  transform-origin:top center;
+  transition:transform .8s var(--ease-lux);
+}
+.gift-ribbon-v{
+  position:absolute; left:50%; top:0; bottom:0; width:20px; transform:translateX(-50%);
+  background:linear-gradient(180deg, var(--gold), #ffb347);
+  box-shadow:0 0 14px rgba(255,211,110,0.6);
+}
+.gift-ribbon-h{
+  position:absolute; left:0; right:0; top:34px; height:20px;
+  background:linear-gradient(90deg, var(--gold), #ffb347);
+  box-shadow:0 0 14px rgba(255,211,110,0.6);
+}
+.gift-bow{
+  position:absolute; left:50%; top:6px; transform:translate(-50%,-60%);
+  width:56px; height:34px;
+}
+.gift-bow::before,.gift-bow::after{
+  content:''; position:absolute; width:26px; height:26px; border-radius:50% 50% 50% 0;
+  background:linear-gradient(135deg,#ffe29a,var(--gold));
+  box-shadow:0 0 14px rgba(255,211,110,0.7);
+}
+.gift-bow::before{ left:0; transform:rotate(-45deg); }
+.gift-bow::after{ right:0; transform:rotate(135deg); }
+.gift-glow{
+  position:absolute; inset:-40px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,60,172,0.35), transparent 65%);
+  filter:blur(10px); z-index:-1;
+  animation:pulseGlow 2.6s ease-in-out infinite;
+}
+@keyframes pulseGlow{ 0%,100%{ opacity:0.5; transform:scale(0.9); } 50%{ opacity:1; transform:scale(1.15); } }
+.gift-stage.opening .gift{ animation:shakeGift .12s linear 5; }
+@keyframes shakeGift{
+  0%,100%{ transform:translateX(0) rotate(0); }
+  25%{ transform:translateX(-6px) rotate(-3deg); }
+  75%{ transform:translateX(6px) rotate(3deg); }
+}
+.gift-stage.opened .gift-lid{ transform:translateY(-160px) rotateX(120deg); opacity:0; }
+.flash-overlay{
+  position:fixed; inset:0; z-index:50; background:#fff;
+  opacity:0; pointer-events:none;
+}
+
+/* ---------- Screen 8 : Reveal ---------- */
+.reveal-title{
+  font-size:clamp(15px,4vw,20px); letter-spacing:0.4em; text-transform:uppercase;
+  color:var(--pink-2); margin-bottom:6px; font-weight:600;
+}
+.reveal-name{
+  font-size:clamp(38px, 11vw, 78px);
+  line-height:1.05;
+  font-family:'Poppins',sans-serif; font-weight:800;
+  background:linear-gradient(100deg, var(--gold), var(--pink) 45%, var(--orchid-2) 80%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow:0 0 60px rgba(255,60,172,0.35);
+  margin:0;
+}
+.balloon{
+  position:fixed; bottom:-140px; width:52px; height:64px; border-radius:50% 50% 48% 48%;
+  z-index:6; opacity:0.9;
+}
+.balloon::after{
+  content:''; position:absolute; left:50%; bottom:-40px; width:1px; height:40px;
+  background:rgba(255,255,255,0.35); transform:translateX(-50%);
+}
+
+/* ---------- Screen 9 : Message ---------- */
+.message-text{
+  font-size:16px; line-height:1.85; color:var(--ice); text-align:left;
+  min-height:220px; font-weight:400;
+}
+.cursor-blink{
+  display:inline-block; width:2px; height:1em; background:var(--pink-2);
+  vertical-align:text-bottom; animation:blink 0.9s steps(1) infinite;
+}
+@keyframes blink{ 50%{ opacity:0; } }
+
+/* ---------- Screen 10 : Cake ---------- */
+.cake-stage{ width:220px; height:220px; position:relative; margin-bottom:10px; }
+.cake-tier{
+  position:absolute; left:50%; transform:translateX(-50%);
+  border-radius:14px;
+}
+.tier1{ bottom:0; width:200px; height:70px; background:linear-gradient(180deg,#3a1a55,#241035); box-shadow:0 14px 30px rgba(0,0,0,0.5), inset 0 -10px 14px rgba(0,0,0,0.3); }
+.tier2{ bottom:60px; width:150px; height:60px; background:linear-gradient(180deg,#5a1f6e,#33123f); box-shadow:0 10px 20px rgba(0,0,0,0.4); }
+.tier3{ bottom:110px; width:104px; height:50px; background:linear-gradient(180deg,var(--orchid),#5a1f6e); box-shadow:0 8px 16px rgba(0,0,0,0.4); }
+.drip{ position:absolute; left:0; right:0; top:-6px; height:16px; background:repeating-linear-gradient(90deg, var(--pink) 0 14px, transparent 14px 28px); border-radius:0 0 10px 10px; filter:drop-shadow(0 4px 6px rgba(255,60,172,0.4)); }
+.candle{
+  position:absolute; bottom:160px; width:8px; height:34px; border-radius:3px;
+  background:linear-gradient(180deg,#ffe6a3,var(--gold));
+}
+.flame{
+  position:absolute; top:-20px; left:50%; transform:translateX(-50%);
+  width:14px; height:20px; border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+  background:radial-gradient(circle at 50% 70%, #fff6c9, var(--gold) 55%, #ff8a3d 100%);
+  box-shadow:0 0 18px rgba(255,180,60,0.8), 0 0 36px rgba(255,120,40,0.5);
+  animation:flicker 0.6s ease-in-out infinite alternate;
+  transform-origin:bottom center;
+}
+@keyframes flicker{
+  0%{ transform:translateX(-50%) scale(1) rotate(-3deg); }
+  100%{ transform:translateX(-50%) scale(1.12) rotate(3deg); }
+}
+.flame.out{ animation:none; opacity:0; transition:opacity .4s; }
+.smoke{
+  position:absolute; top:-24px; left:50%; width:6px; height:6px; border-radius:50%;
+  background:rgba(255,255,255,0.5); opacity:0; filter:blur(2px);
+}
+
+/* ---------- Screen 12 : Final ---------- */
+.final-stats{ display:flex; gap:18px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+.chip{
+  padding:8px 16px; border-radius:999px; font-size:12px; letter-spacing:0.06em;
+  border:1px solid var(--glass-brd); background:rgba(255,255,255,0.04); color:var(--ice-dim);
+}
+
+/* ---------- Music toggle (hidden player, tiny visible control) ---------- */
+#music-toggle{
+  position:fixed; bottom:22px; right:22px; z-index:40;
+  width:48px; height:48px; border-radius:50%;
+  border:1px solid var(--glass-brd); background:var(--glass);
+  backdrop-filter:blur(12px);
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; cursor:pointer; color:var(--ice);
+  box-shadow:0 4px 20px rgba(0,0,0,0.4);
+  opacity:0; pointer-events:none; transition:opacity .5s;
+}
+#music-toggle.show{ opacity:1; pointer-events:auto; }
+
+/* scrollable fallback for very small screens with quiz options */
+.screen{ overflow-y:auto; }
+.card{ margin:auto; }
+
+::selection{ background:var(--pink); color:#0a0612; }
+</style>
+</head>
+<body>
+
+<!-- ============================== BACKGROUND ============================== -->
+<canvas id="bg-canvas"></canvas>
+<div class="aurora"></div>
+<div class="light-rays"></div>
+<div id="cursor-glow"></div>
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<!-- hidden gradient defs for loader stroke -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gradStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8e2de2"/>
+      <stop offset="100%" stop-color="#ff3cac"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<audio id="bgMusic" src="music.mp3" loop preload="none"></audio>
+<button id="music-toggle" aria-label="Toggle music">🔊</button>
+
+<!-- ============================== APP ============================== -->
+<div id="app">
+
+  <!-- SCREEN 1 : Secret Message -->
+  <section class="screen active" id="screen-1">
+    <div class="card" data-aos>
+      <div class="seal">💌</div>
+      <div class="eyebrow">Encrypted Transmission</div>
+      <h1 class="title-xl">You've received a Secret Birthday Message.</h1>
+      <p class="sub">One recipient. One name on the seal. Are you ready to decrypt it?</p>
+      <button class="btn" id="btnOpenMessage">Open Message</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 2 : Fake loading -->
+  <section class="screen" id="screen-2">
+    <div class="card">
+      <div class="eyebrow">Please Wait</div>
+      <div class="loader-ring">
+        <svg viewBox="0 0 120 120">
+          <circle class="track" cx="60" cy="60" r="52"></circle>
+          <circle class="bar" id="loaderBar" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="loader-pct" id="loaderPct">0%</div>
+      </div>
+      <h2 class="title-xl" style="font-size:20px;">Decrypting Message…</h2>
+      <div class="loader-text" id="loaderText">Checking secure server…</div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3 : Preparing Your Birthday Surprise (checklist) -->
+  <section class="screen" id="screen-3">
+    <div class="card">
+      <div class="eyebrow">Almost There</div>
+      <h2 class="title-xl" style="font-size:24px;">✨ Preparing Your Birthday Surprise...</h2>
+      <ul class="checklist" id="checklist">
+        <li class="check-item">
+          <span class="item-label"><span class="item-icon">🎂</span> Cake Ready</span>
+          <span class="check-badge">✓</span>
+        </li>
+        <li class="check-item">
+          <span class="item-label"><span class="item-icon">🎈</span> Balloons Ready</span>
+          <span class="check-badge">✓</span>
+        </li>
+        <li class="check-item">
+          <span class="item-label"><span class="item-icon">🎆</span> Fireworks Ready</span>
+          <span class="check-badge">✓</span>
+        </li>
+        <li class="check-item">
+          <span class="item-label"><span class="item-icon">🎁</span> Gift Ready</span>
+          <span class="check-badge">✓</span>
+        </li>
+      </ul>
+      <h3 class="ready-text" id="readyText" style="display:none;">Everything is Ready!</h3>
+      <button class="btn" id="btnContinueToGift" style="display:none;">Continue →</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 5 : Correct -->
+  <section class="screen" id="screen-5">
+    <div class="card">
+      <div class="tick-wrap">
+        <svg viewBox="0 0 100 100">
+          <circle class="tick-circle" cx="50" cy="50" r="44"></circle>
+          <path class="tick-check" d="M28 52 L44 68 L74 34"></path>
+        </svg>
+      </div>
+      <h2 class="title-xl" style="font-size:26px;">Perfect!</h2>
+      <p class="sub">A surprise is waiting just for you, Susmita.</p>
+    </div>
+  </section>
+
+  <!-- SCREEN 6/7 : Gift box + opening -->
+  <section class="screen" id="screen-6">
+    <div class="card" style="padding-bottom:30px;">
+      <div class="eyebrow">Tap To Reveal</div>
+      <h2 class="title-xl" style="font-size:22px;">A little something for you 🎁</h2>
+      <div class="gift-stage" id="giftStage">
+        <div class="gift-glow"></div>
+        <div class="gift">
+          <div class="gift-base"></div>
+          <div class="gift-lid" id="giftLid"></div>
+          <div class="gift-ribbon-v"></div>
+          <div class="gift-ribbon-h"></div>
+          <div class="gift-bow"></div>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:18px;">Click the gift to open it</p>
+    </div>
+  </section>
+
+  <!-- SCREEN 8 : Reveal -->
+  <section class="screen" id="screen-8">
+    <div style="text-align:center;">
+      <div class="reveal-title">Happy Birthday</div>
+      <h1 class="reveal-name">Susmita Rana</h1>
+      <div style="margin-top:34px;">
+        <button class="btn ghost" id="btnToMessage">Read Your Message →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 9 : Message -->
+  <section class="screen" id="screen-9">
+    <div class="card" style="text-align:left; max-width:520px;">
+      <div class="eyebrow" style="text-align:center;">A Note, Just For You</div>
+      <div class="message-text" id="messageText"></div>
+      <div style="text-align:center; margin-top:22px;">
+        <button class="btn" id="btnToCake" style="display:none;">There's Cake, Too 🎂</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 10 : Cake -->
+  <section class="screen" id="screen-10">
+    <div class="card">
+      <div class="eyebrow">Make A Wish</div>
+      <div class="cake-stage" id="cakeStage">
+        <div class="candle" style="left:50%; transform:translateX(-50%);">
+          <div class="flame" id="flame1"></div>
+        </div>
+        <div class="cake-tier tier3"><div class="drip"></div></div>
+        <div class="cake-tier tier2"></div>
+        <div class="cake-tier tier1"></div>
+      </div>
+      <p class="sub" id="cakeHint">Tap the flame to blow out the candle</p>
+      <button class="btn" id="btnFinal" style="display:none;">Continue The Celebration →</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 12 : Final -->
+  <section class="screen" id="screen-11">
+    <div style="text-align:center;">
+      <div class="reveal-title" style="letter-spacing:0.3em;">Happy Birthday, Again</div>
+      <h1 class="reveal-name" style="font-size:clamp(30px,8vw,54px);">Susmita Rana 🎉</h1>
+      <p class="sub" style="max-width:420px; margin:16px auto 0;">May this year hand you everything you've been quietly hoping for.</p>
+      <div class="final-stats">
+        <span class="chip">✨ 1 birthday</span>
+        <span class="chip">🎁 endless love</span>
+        <span class="chip">🎂 one wish, granted</span>
+      </div>
+      <div style="margin-top:30px;">
+        <button class="btn" id="btnReplay">Replay The Surprise ↺</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* =====================================================================
+   APP STATE + NAVIGATION
+   ===================================================================== */
+const APP_NAME = "Susmita Rana";
+const screens = Array.from(document.querySelectorAll('.screen'));
+let musicStarted = false;
+const bgMusic = document.getElementById('bgMusic');
+const musicToggle = document.getElementById('music-toggle');
+
+function showScreen(id){
+  screens.forEach(s => s.classList.remove('active'));
+  const target = document.getElementById(id);
+  target.classList.add('active');
+  gsap.fromTo(target.children, {opacity:0, y:24}, {opacity:1, y:0, duration:0.7, stagger:0.08, ease:'power3.out'});
+}
+
+/* ---------------------------------------------------------------------
+   BIRTHDAY MUSIC
+   Two sources, chosen automatically:
+   1) A real audio file at music.mp3, if you drop one in next to this
+      HTML file (highest quality, just replace the placeholder).
+   2) A built-in synthesized "Happy Birthday" tune (Web Audio API),
+      generated on the fly — so the site has working birthday music
+      right out of the box even with zero external files.
+   --------------------------------------------------------------------- */
+let usingSynth = false;
+let audioCtx = null;
+let masterGain = null;
+let synthPlaying = false;
+let synthTimeoutId = null;
+
+const NOTE = {
+  C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+  C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99
+};
+// Classic "Happy Birthday to You" melody — public domain — as [note, beats]
+const MELODY = [
+  [NOTE.G4,0.35],[NOTE.G4,0.2],[NOTE.A4,0.55],[NOTE.G4,0.55],[NOTE.C5,0.55],[NOTE.B4,1.1],
+  [NOTE.G4,0.35],[NOTE.G4,0.2],[NOTE.A4,0.55],[NOTE.G4,0.55],[NOTE.D5,0.55],[NOTE.C5,1.1],
+  [NOTE.G4,0.35],[NOTE.G4,0.2],[NOTE.G5,0.55],[NOTE.E5,0.55],[NOTE.C5,0.55],[NOTE.B4,0.55],[NOTE.A4,1.1],
+  [NOTE.F5,0.35],[NOTE.F5,0.2],[NOTE.E5,0.55],[NOTE.C5,0.55],[NOTE.D5,0.55],[NOTE.C5,1.3]
+];
+
+function ensureAudioCtx(){
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.16;
+    masterGain.connect(audioCtx.destination);
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function scheduleMelody(startTime){
+  let t = startTime;
+  MELODY.forEach(([freq, beats])=>{
+    const d = beats * 0.42; // tempo scale
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    const partial = audioCtx.createOscillator(); // soft harmonic for warmth
+    partial.type = 'sine';
+    partial.frequency.value = freq * 2;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.55, t + d * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d * 0.98);
+    const pg = audioCtx.createGain();
+    pg.gain.value = 0.08;
+    osc.connect(g); g.connect(masterGain);
+    partial.connect(pg); pg.connect(masterGain);
+    osc.start(t); osc.stop(t + d);
+    partial.start(t); partial.stop(t + d);
+    t += d;
+  });
+  return t;
+}
+
+function loopMelody(){
+  if(!synthPlaying) return;
+  const startTime = audioCtx.currentTime + 0.05;
+  const endTime = scheduleMelody(startTime);
+  const gapBeforeRepeat = 0.5;
+  synthTimeoutId = setTimeout(()=>{ if(synthPlaying) loopMelody(); }, (endTime - startTime + gapBeforeRepeat) * 1000);
+}
+
+function startSynthMusic(){
+  ensureAudioCtx();
+  usingSynth = true;
+  if(synthPlaying) return;
+  synthPlaying = true;
+  loopMelody();
+}
+function stopSynthMusic(){
+  synthPlaying = false;
+  if(synthTimeoutId) clearTimeout(synthTimeoutId);
+}
+function resumeSynthMusic(){
+  if(!usingSynth) return;
+  ensureAudioCtx();
+  synthPlaying = true;
+  loopMelody();
+}
+
+function startMusicOnce(){
+  if(musicStarted) return;
+  musicStarted = true;
+  musicToggle.classList.add('show');
+  bgMusic.volume = 0.55;
+
+  // Try the real audio file first; if it 404s or can't autoplay, fall
+  // back to the built-in synthesized tune automatically.
+  let fellBack = false;
+  const fallback = ()=>{
+    if(fellBack) return;
+    fellBack = true;
+    startSynthMusic();
+  };
+  bgMusic.addEventListener('error', fallback, {once:true});
+  const playPromise = bgMusic.play();
+  if(playPromise && playPromise.catch){
+    playPromise.catch(fallback);
+  }
+  // If the file exists but is silent/very short/placeholder-like, this
+  // still leaves the synth as an easy manual fallback via the toggle.
+}
+
+musicToggle.addEventListener('click', ()=>{
+  if(usingSynth){
+    if(synthPlaying){ stopSynthMusic(); musicToggle.textContent = '🔈'; }
+    else { resumeSynthMusic(); musicToggle.textContent = '🔊'; }
+  } else {
+    if(bgMusic.paused){ bgMusic.play().catch(()=>{}); musicToggle.textContent = '🔊'; }
+    else { bgMusic.pause(); musicToggle.textContent = '🔈'; }
+  }
+});
+
+/* Ripple effect for every .btn */
+document.addEventListener('click', (e)=>{
+  const btn = e.target.closest('.btn');
+  if(!btn) return;
+  const rect = btn.getBoundingClientRect();
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple';
+  const size = Math.max(rect.width, rect.height);
+  ripple.style.width = ripple.style.height = size + 'px';
+  ripple.style.left = (e.clientX - rect.left - size/2) + 'px';
+  ripple.style.top = (e.clientY - rect.top - size/2) + 'px';
+  btn.appendChild(ripple);
+  setTimeout(()=> ripple.remove(), 700);
+});
+
+/* Magnetic buttons */
+document.querySelectorAll('.btn').forEach(btn=>{
+  btn.addEventListener('mousemove', (e)=>{
+    const r = btn.getBoundingClientRect();
+    const mx = ((e.clientX - r.left)/r.width)*100;
+    const my = ((e.clientY - r.top)/r.height)*100;
+    btn.style.setProperty('--mx', mx+'%');
+    btn.style.setProperty('--my', my+'%');
+    gsap.to(btn, {x:(mx-50)/6, y:(my-50)/6, duration:0.3, ease:'power2.out'});
+  });
+  btn.addEventListener('mouseleave', ()=> gsap.to(btn, {x:0, y:0, duration:0.4, ease:'power3.out'}));
+});
+
+/* =====================================================================
+   BACKGROUND: starfield + drifting particles (canvas)
+   ===================================================================== */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, stars = [], dots = [];
+
+function resize(){
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function initField(){
+  stars = Array.from({length:140}, ()=>({
+    x: Math.random()*W, y: Math.random()*H,
+    r: Math.random()*1.4+0.3,
+    tw: Math.random()*Math.PI*2,
+    speed: Math.random()*0.015+0.005
+  }));
+  dots = Array.from({length:26}, ()=>({
+    x: Math.random()*W, y: Math.random()*H,
+    r: Math.random()*3+2,
+    vy: -(Math.random()*0.35+0.15),
+    vx: (Math.random()-0.5)*0.2,
+    hue: Math.random()>0.5 ? '142,45,226' : '255,60,172',
+    o: Math.random()*0.5+0.3
+  }));
+}
+initField();
+
+function drawField(){
+  ctx.clearRect(0,0,W,H);
+  stars.forEach(s=>{
+    s.tw += s.speed;
+    const alpha = 0.4 + Math.sin(s.tw)*0.4;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${Math.max(alpha,0.1)})`;
+    ctx.fill();
+  });
+  dots.forEach(d=>{
+    d.y += d.vy; d.x += d.vx;
+    if(d.y < -10){ d.y = H+10; d.x = Math.random()*W; }
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI*2);
+    const grad = ctx.createRadialGradient(d.x,d.y,0,d.x,d.y,d.r*4);
+    grad.addColorStop(0, `rgba(${d.hue},${d.o})`);
+    grad.addColorStop(1, `rgba(${d.hue},0)`);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+  requestAnimationFrame(drawField);
+}
+requestAnimationFrame(drawField);
+
+/* cursor glow */
+const glow = document.getElementById('cursor-glow');
+window.addEventListener('pointermove', (e)=>{
+  glow.style.left = e.clientX + 'px';
+  glow.style.top = e.clientY + 'px';
+});
+
+/* =====================================================================
+   SCREEN 1 -> 2 : Open Message
+   ===================================================================== */
+document.getElementById('btnOpenMessage').addEventListener('click', ()=>{
+  startMusicOnce();
+  showScreen('screen-2');
+  runFakeLoader();
+});
+
+/* =====================================================================
+   SCREEN 2 : Fake loading with funny status text
+   ===================================================================== */
+function runFakeLoader(){
+  const bar = document.getElementById('loaderBar');
+  const pct = document.getElementById('loaderPct');
+  const text = document.getElementById('loaderText');
+  const CIRC = 326.7;
+  const messages = [
+    'Checking Secure Server…',
+    'Verifying Recipient…',
+    'Loading Memories…',
+    'Sprinkling Some Glitter…',
+    'Preparing Surprise…'
+  ];
+  let progress = 0;
+  let msgIndex = 0;
+  text.textContent = messages[0];
+
+  const msgInterval = setInterval(()=>{
+    msgIndex = (msgIndex+1) % messages.length;
+    gsap.to(text, {opacity:0, duration:0.2, onComplete:()=>{
+      text.textContent = messages[msgIndex];
+      gsap.to(text, {opacity:1, duration:0.2});
+    }});
+  }, 650);
+
+  const tick = setInterval(()=>{
+    progress += Math.random()*14 + 6;
+    if(progress >= 100){
+      progress = 100;
+      clearInterval(tick);
+      clearInterval(msgInterval);
+      text.textContent = 'Access Sequence Ready.';
+      setTimeout(()=>{ showScreen('screen-3'); runChecklist(); }, 650);
+    }
+    pct.textContent = Math.floor(progress) + '%';
+    const offset = CIRC - (progress/100)*CIRC;
+    bar.style.strokeDashoffset = offset;
+  }, 260);
+}
+
+/* =====================================================================
+   SCREEN 3 : Preparing Your Birthday Surprise (animated checklist)
+   ===================================================================== */
+let checklistRunning = false;
+
+function runChecklist(){
+  if(checklistRunning) return;
+  checklistRunning = true;
+
+  const items = Array.from(document.querySelectorAll('#checklist .check-item'));
+  const readyText = document.getElementById('readyText');
+  const continueBtn = document.getElementById('btnContinueToGift');
+
+  items.forEach(i => i.classList.remove('active','done'));
+  readyText.style.display = 'none';
+  readyText.style.animation = 'none';
+  continueBtn.style.display = 'none';
+
+  let i = 0;
+  function step(){
+    if(i >= items.length){
+      readyText.style.display = 'block';
+      void readyText.offsetWidth;
+      readyText.style.animation = 'fadeUp .6s var(--ease-lux) forwards';
+      setTimeout(()=>{
+        continueBtn.style.display = 'inline-flex';
+        gsap.fromTo(continueBtn, {opacity:0, y:10}, {opacity:1, y:0, duration:0.5});
+      }, 350);
+      checklistRunning = false;
+      return;
+    }
+    const item = items[i];
+    item.classList.add('active');
+    confetti({ particleCount:14, spread:40, startVelocity:18, origin:{y:0.65}, scalar:0.5, colors:['#7cf6b0','#ffd36e'] });
+    setTimeout(()=>{
+      item.classList.add('done');
+      i++;
+      setTimeout(step, 380);
+    }, 260);
+  }
+  step();
+}
+
+document.getElementById('btnContinueToGift').addEventListener('click', ()=>{
+  showScreen('screen-6');
+});
+
+/* =====================================================================
+   SCREEN 5 -> 6 : auto-advance after the tick animation + confetti
+   ===================================================================== */
+const observer5 = new MutationObserver(()=>{
+  if(document.getElementById('screen-5').classList.contains('active')){
+    confetti({ particleCount:120, spread:100, origin:{y:0.5}, colors:['#8e2de2','#ff3cac','#ffd36e','#eef2ff'] });
+    setTimeout(()=> showScreen('screen-6'), 2200);
+  }
+});
+observer5.observe(document.getElementById('screen-5'), {attributes:true, attributeFilter:['class']});
+
+/* =====================================================================
+   SCREEN 6/7 : Gift box open -> cinematic explosion
+   ===================================================================== */
+const giftStage = document.getElementById('giftStage');
+const flashOverlay = document.getElementById('flashOverlay');
+let giftOpened = false;
+
+giftStage.addEventListener('click', ()=>{
+  if(giftOpened) return;
+  giftOpened = true;
+  giftStage.classList.add('opening');
+
+  // camera zoom-in on the app container
+  gsap.to('#app', { scale:1.06, duration:0.6, ease:'power2.inOut' });
+
+  setTimeout(()=>{
+    giftStage.classList.remove('opening');
+    giftStage.classList.add('opened');
+
+    // screen shake
+    gsap.fromTo('#app', {x:0}, {
+      x: 8, duration:0.05, repeat:9, yoyo:true, ease:'none',
+      onComplete:()=> gsap.set('#app', {x:0})
+    });
+
+    // flash
+    gsap.fromTo(flashOverlay, {opacity:0}, {opacity:1, duration:0.08, onComplete:()=>{
+      gsap.to(flashOverlay, {opacity:0, duration:0.6, ease:'power2.out'});
+    }});
+
+    // big confetti + firework bursts
+    confetti({ particleCount:180, spread:160, startVelocity:55, origin:{y:0.55}, colors:['#8e2de2','#ff3cac','#ffd36e','#eef2ff','#b46cf0'] });
+    fireworkBurst();
+    fireworkBurst(300);
+    fireworkBurst(600);
+
+    gsap.to('#app', { scale:1, duration:0.8, delay:0.3, ease:'power3.out' });
+
+    setTimeout(()=>{
+      showScreen('screen-8');
+      launchBalloons();
+      confetti({ particleCount:150, spread:120, origin:{y:0.4} });
+      fireworkBurst(200);
+      fireworkBurst(700);
+    }, 1500);
+  }, 650);
+});
+
+function fireworkBurst(delay=0){
+  setTimeout(()=>{
+    const x = Math.random()*0.6 + 0.2;
+    const y = Math.random()*0.3 + 0.15;
+    confetti({
+      particleCount: 90,
+      startVelocity: 45,
+      spread: 360,
+      origin: {x, y},
+      colors:['#8e2de2','#ff3cac','#ffd36e','#eef2ff']
+    });
+  }, delay);
+}
+
+/* Floating balloons (stars, not hearts, requested explicitly) */
+function launchBalloons(){
+  const colors = [
+    'linear-gradient(160deg, #ff3cac, #8e2de2)',
+    'linear-gradient(160deg, #ffd36e, #ff7ac6)',
+    'linear-gradient(160deg, #b46cf0, #5a1f6e)'
+  ];
+  for(let i=0;i<10;i++){
+    const b = document.createElement('div');
+    b.className = 'balloon';
+    b.style.left = Math.random()*90 + '%';
+    b.style.background = colors[i % colors.length];
+    b.style.animationDelay = (i*0.15)+'s';
+    document.body.appendChild(b);
+    gsap.to(b, {
+      y: -(window.innerHeight + 220),
+      x: `+=${(Math.random()-0.5)*160}`,
+      rotation: (Math.random()-0.5)*30,
+      duration: 6 + Math.random()*3,
+      delay: i*0.15,
+      ease:'power1.out',
+      onComplete: ()=> b.remove()
+    });
+  }
+  // occasional star sparkle burst
+  const starInterval = setInterval(()=>{
+    if(!document.getElementById('screen-8').classList.contains('active')){
+      clearInterval(starInterval); return;
+    }
+    confetti({ particleCount:8, spread:60, origin:{x:Math.random(), y:Math.random()*0.5}, scalar:0.6, shapes:['star'], colors:['#ffd36e','#eef2ff'] });
+  }, 900);
+}
+
+document.getElementById('btnToMessage').addEventListener('click', ()=>{
+  showScreen('screen-9');
+  typeMessage();
+});
+
+/* =====================================================================
+   SCREEN 9 : Typed birthday message (friendship, classy, not romantic)
+   ===================================================================== */
+/* =====================================================================
+   SCREEN 9 : Typed birthday message (letter format)
+   Segments let us keep "Dear Susmita," and the signature bold while
+   still typing the whole letter out character by character.
+   ===================================================================== */
+const messageSegments = [
+  { text:'Dear Susmita,', bold:true },
+  { br:2 },
+  { text:'Happy Birthday! 🎉 I hope this year brings you genuine happiness, good health, and countless moments that make you smile. Stay exactly the way you are—kind, genuine, and full of positive energy. You deserve every good thing life has to offer. Have an amazing year ahead. Wishing you nothing but the very best.' },
+  { br:2 },
+  { text:'From', bold:true },
+  { br:1 },
+  { text:'iSmart Raman', bold:true }
+];
+
+function escapeHtml(ch){
+  if(ch === '&') return '&amp;';
+  if(ch === '<') return '&lt;';
+  if(ch === '>') return '&gt;';
+  return ch;
+}
+
+// Flatten into a linear token list: either a line-break marker or a
+// single character tagged with whether it should render bold.
+const messageTokens = [];
+messageSegments.forEach(seg=>{
+  if(seg.br){ messageTokens.push({ br: seg.br }); return; }
+  for(const ch of seg.text){ messageTokens.push({ ch, bold: !!seg.bold }); }
+});
+
+let typed = false;
+function typeMessage(){
+  if(typed) return;
+  typed = true;
+  const el = document.getElementById('messageText');
+  const cta = document.getElementById('btnToCake');
+  el.innerHTML = '';
+  let i = 0;
+  function step(){
+    if(i <= messageTokens.length){
+      let html = '';
+      let openBold = false;
+      for(let k = 0; k < i; k++){
+        const tok = messageTokens[k];
+        if(tok.br){
+          if(openBold){ html += '</strong>'; openBold = false; }
+          html += '<br>'.repeat(tok.br);
+          continue;
+        }
+        if(tok.bold && !openBold){ html += '<strong>'; openBold = true; }
+        if(!tok.bold && openBold){ html += '</strong>'; openBold = false; }
+        html += escapeHtml(tok.ch);
+      }
+      if(openBold) html += '</strong>';
+      el.innerHTML = html + '<span class="cursor-blink"></span>';
+      i += 2;
+      setTimeout(step, 14);
+    } else {
+      const cursor = el.querySelector('.cursor-blink');
+      if(cursor) cursor.remove();
+      cta.style.display = 'inline-flex';
+      gsap.fromTo(cta, {opacity:0, y:10}, {opacity:1, y:0, duration:0.5});
+    }
+  }
+  step();
+}
+
+document.getElementById('btnToCake').addEventListener('click', ()=> showScreen('screen-10'));
+
+/* =====================================================================
+   SCREEN 10 : Cake — blow the candle
+   ===================================================================== */
+const flame1 = document.getElementById('flame1');
+const cakeHint = document.getElementById('cakeHint');
+const btnFinal = document.getElementById('btnFinal');
+let candleOut = false;
+
+flame1.addEventListener('click', ()=>{
+  if(candleOut) return;
+  candleOut = true;
+  flame1.classList.add('out');
+  cakeHint.textContent = 'Wish made. 🌟';
+  confetti({ particleCount:70, spread:80, origin:{y:0.6}, scalar:0.7 });
+  for(let i=0;i<6;i++){
+    const s = document.createElement('div');
+    s.className = 'smoke';
+    s.style.left = (48 + Math.random()*4) + '%';
+    document.getElementById('cakeStage').appendChild(s);
+    gsap.to(s, { y:-60-Math.random()*20, x:(Math.random()-0.5)*30, opacity:0.6, duration:1.4, delay:i*0.08, onStart:()=>gsap.set(s,{opacity:0.7}), onComplete:()=>s.remove() });
+  }
+  btnFinal.style.display = 'inline-flex';
+  gsap.fromTo(btnFinal, {opacity:0, y:10}, {opacity:1, y:0, duration:0.5, delay:0.4});
+});
+
+btnFinal.addEventListener('click', ()=>{
+  showScreen('screen-11');
+  confetti({ particleCount:200, spread:160, origin:{y:0.5} });
+  fireworkBurst();
+  fireworkBurst(350);
+  fireworkBurst(700);
+  launchBalloons();
+});
+
+/* =====================================================================
+   SCREEN 12 : Replay
+   ===================================================================== */
+document.getElementById('btnReplay').addEventListener('click', ()=>{
+  typed = false;
+  giftOpened = false;
+  candleOut = false;
+  document.getElementById('giftStage').classList.remove('opened','opening');
+  document.getElementById('flame1').classList.remove('out');
+  document.getElementById('cakeHint').textContent = 'Tap the flame to blow out the candle';
+  document.getElementById('btnFinal').style.display = 'none';
+  document.getElementById('btnToCake').style.display = 'none';
+  checklistRunning = false;
+  document.querySelectorAll('#checklist .check-item').forEach(i => i.classList.remove('active','done'));
+  document.getElementById('readyText').style.display = 'none';
+  document.getElementById('btnContinueToGift').style.display = 'none';
+  document.getElementById('loaderBar').style.strokeDashoffset = 326.7;
+  document.getElementById('loaderPct').textContent = '0%';
+  showScreen('screen-1');
+});
+</script>
+</body>
+</html>
